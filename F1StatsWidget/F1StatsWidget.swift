@@ -44,23 +44,28 @@ struct Provider: AppIntentTimelineProvider {
     }
     
     func getDriverStanding() async throws -> [DriverStanding] {
-        let url = "\(ApiEndpoint)\(DriverStandingsPath)"
-        let u = URL(string: url)
-        if u == nil {
+        let url = URL(string: ApiEndpoint + DriverStandingsPath)
+        if url == nil {
             throw F1Error.invalidURL
         }
         
-        let (data, _) = try await URLSession.shared.data(from: u!)
+        let stuff = try await URLSession.shared.data(from: url!)
+        let data = stuff.0
+        // ignoring response intentionally
         
         let decoder = JSONDecoder()
-        let result = try decoder.decode(DriverStandingResponse.self, from: data)
-        let standings = result.mrData.standingsTable.standingsLists
+        let decoded = try? decoder.decode(DriverStandingResponse.self, from: data)
         
-        if standings.isEmpty {
+        if decoded == nil {
             return []
         }
         
-        return standings[0].driverStandings
+        let s = decoded!.mrData.standingsTable.standingsLists
+        if s.count > 0 {
+            return s[0].driverStandings
+        } else {
+            return []
+        }
     }
     
     func getTopDriver() async throws -> DriverStanding? {
