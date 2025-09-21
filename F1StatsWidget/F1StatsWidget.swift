@@ -24,7 +24,6 @@ struct Provider: AppIntentTimelineProvider {
             
             if let driver = topDriver?.driver {
                 flagImage = try? await downloadFlagImage(for: driver)
-                
                 if flagImage == nil {
                     flagImage = UIImage(systemName: "flag.fill")
                 }
@@ -35,7 +34,7 @@ struct Provider: AppIntentTimelineProvider {
             
             return Timeline(entries: [entry], policy: .after(nextUpdate))
         } catch {
-            print("❌ Timeline error: \(error.localizedDescription)")
+            print("Timeline error: \(error.localizedDescription)")
             let entry = SimpleEntry(date: Date(),
                                   topDriver: nil,
                                   flagImage: UIImage(systemName: "flag.fill"))
@@ -45,29 +44,18 @@ struct Provider: AppIntentTimelineProvider {
     }
     
     func getDriverStanding() async throws -> [DriverStanding] {
-        let DriverStandingURL = "\(ApiEndpoint)\(DriverStandingsPath)"
-        
-        guard let url = URL(string: DriverStandingURL) else {
-            throw F1Error.invalidURL
-        }
-        
-        let (data, response) = try await URLSession.shared.data(from: url)
-        
-        guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
-            throw F1Error.responseError
-        }
-        
-        do {
-            let decoder = JSONDecoder()
-            let standingsResponse = try decoder.decode(DriverStandingResponse.self, from: data)
-            guard let standingsList = standingsResponse.mrData.standingsTable.standingsLists.first else {
-                return []
+        var x:[DriverStanding] = []
+        let u = URL(string: ApiEndpoint+DriverStandingsPath)
+        if u == nil {} else {
+            let (d,_) = try! await URLSession.shared.data(from:u!)
+            let j = try? JSONDecoder().decode(DriverStandingResponse.self, from:d)
+            if j != nil {
+                if j!.mrData.standingsTable.standingsLists.count>0 {
+                    x=j!.mrData.standingsTable.standingsLists[0].driverStandings
+                }
             }
-            
-            return standingsList.driverStandings
-        } catch {
-            throw F1Error.invalidData
         }
+        return x
     }
     
     func getTopDriver() async throws -> DriverStanding? {
@@ -85,11 +73,11 @@ struct Provider: AppIntentTimelineProvider {
     
     func downloadFlagImage(for driver: Driver) async throws -> UIImage? {
         guard let flagURL = driver.flagURL else {
-            print("❌ No flag URL for driver: \(driver.nationality)")
+            print("No flag URL for driver: \(driver.nationality)")
             return nil
         }
         
-        print("🌐 Downloading flag from: \(flagURL.absoluteString)")
+        print("Downloading flag from: \(flagURL.absoluteString)")
 
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 10
@@ -101,19 +89,19 @@ struct Provider: AppIntentTimelineProvider {
             let (data, response) = try await session.data(from: flagURL)
             
             guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-                print("❌ HTTP Error: \((response as? HTTPURLResponse)?.statusCode ?? 0)")
+                print("HTTP Error: \((response as? HTTPURLResponse)?.statusCode ?? 0)")
                 return nil
             }
             
             guard let image = UIImage(data: data) else {
-                print("❌ Failed to create image from data")
+                print("Failed to create image from data")
                 return nil
             }
             
-            print("✅ Successfully downloaded flag image")
+            print("Successfully downloaded flag image")
             return image
         } catch {
-            print("❌ Download error: \(error.localizedDescription)")
+            print("Download error: \(error.localizedDescription)")
             return nil
         }
     }
